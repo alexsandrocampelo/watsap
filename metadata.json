@@ -1,0 +1,6 @@
+{
+  "name": "Aniversários WhatsApp",
+  "description": "Sistema de controle de aniversariantes da planilha com lembretes e mensagens prontas para WhatsApp.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,273 @@
+{
+  "entities": {
+    "Contact": {
+      "title": "Contact",
+      "description": "Pessoa cadastrada na planilha de aniversariantes do usuário",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID do proprietário da planilha",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Nome completo da pessoa",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "birthDay": {
+          "type": "integer",
+          "description": "Dia de nascimento (1 a 31, ou 0 quando não informado)"
+        },
+        "birthMonth": {
+          "type": "integer",
+          "description": "Mês de nascimento (1 a 12, ou 0 quando não informado)"
+        },
+        "birthYear": {
+          "type": "integer",
+          "description": "Ano de nascimento (ou 0 quando não informado)"
+        },
+        "phone": {
+          "type": "string",
+          "description": "Telefone/WhatsApp informado na planilha",
+          "maxLength": 40
+        },
+        "roles": {
+          "type": "array",
+          "description": "Lista limitada de funções exercidas (ex.: Dirigente, Secretária)"
+        },
+        "departments": {
+          "type": "array",
+          "description": "Lista limitada de departamentos (ex.: EBD, Grupo Jovem)"
+        },
+        "address": {
+          "type": "string",
+          "description": "Endereço residencial",
+          "maxLength": 240
+        },
+        "cardNumber": {
+          "type": "string",
+          "description": "Número do cartão de membro",
+          "maxLength": 40
+        },
+        "cardUpdated": {
+          "type": "string",
+          "description": "Status do cartão atualizado",
+          "enum": ["SIM", "NÃO", "SEM CARTÃO", "PENDENTE"]
+        },
+        "notes": {
+          "type": "string",
+          "description": "Observações adicionais",
+          "maxLength": 500
+        },
+        "sourceRef": {
+          "type": "string",
+          "description": "Origem do registro (pdf-jardim-paulista, manual, importacao)",
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Data/hora de criação (server timestamp)"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Data/hora da última atualização (server timestamp)"
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "birthDay",
+        "birthMonth",
+        "birthYear",
+        "phone",
+        "roles",
+        "departments",
+        "address",
+        "cardNumber",
+        "cardUpdated",
+        "notes",
+        "sourceRef",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ReminderSettings": {
+      "title": "ReminderSettings",
+      "description": "Preferências de lembretes e modelos de mensagem no WhatsApp por usuário",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "myWhatsapp": {
+          "type": "string",
+          "description": "Número de WhatsApp que recebe os lembretes",
+          "maxLength": 40
+        },
+        "organizationTitle": {
+          "type": "string",
+          "description": "Nome da congregação ou grupo exibido nos resumos",
+          "maxLength": 120
+        },
+        "reminderTime": {
+          "type": "string",
+          "description": "Horário preferido no formato HH:MM",
+          "maxLength": 5,
+          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+        },
+        "leadDays": {
+          "type": "array",
+          "description": "Dias de antecedência para aviso (ex.: [0, 1, 3, 7])"
+        },
+        "reminderTemplate": {
+          "type": "string",
+          "description": "Modelo de lembrete para o próprio WhatsApp",
+          "maxLength": 1000
+        },
+        "greetingTemplate": {
+          "type": "string",
+          "description": "Modelo de mensagem de parabéns para o aniversariante",
+          "maxLength": 1000
+        },
+        "monthlyTemplate": {
+          "type": "string",
+          "description": "Modelo de resumo mensal para enviar em grupos",
+          "maxLength": 1000
+        },
+        "defaultCountryCode": {
+          "type": "string",
+          "description": "DDI padrão para formatar links wa.me (ex.: 55)",
+          "maxLength": 5
+        },
+        "defaultAreaCode": {
+          "type": "string",
+          "description": "DDD padrão quando o número não tiver DDD (ex.: 81)",
+          "maxLength": 4
+        },
+        "pdfSeeded": {
+          "type": "boolean",
+          "description": "Indica se o usuário já carregou os dados da planilha enviada"
+        },
+        "autoDispatchEnabled": {
+          "type": "boolean",
+          "description": "Ativa o disparo automático diário de lembretes para o próprio WhatsApp"
+        },
+        "autoGreetContacts": {
+          "type": "boolean",
+          "description": "Ativa o envio automático de parabéns para o WhatsApp dos aniversariantes (Meta/Twilio)"
+        },
+        "timezone": {
+          "type": "string",
+          "description": "Fuso horário IANA para o agendamento diário (ex.: America/Recife)",
+          "maxLength": 64
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "myWhatsapp",
+        "organizationTitle",
+        "reminderTime",
+        "leadDays",
+        "reminderTemplate",
+        "greetingTemplate",
+        "monthlyTemplate",
+        "defaultCountryCode",
+        "defaultAreaCode",
+        "pdfSeeded",
+        "autoDispatchEnabled",
+        "autoGreetContacts",
+        "timezone",
+        "updatedAt"
+      ]
+    },
+    "ReminderLog": {
+      "title": "ReminderLog",
+      "description": "Histórico de lembretes e mensagens de parabéns abertos/enviados no WhatsApp",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "contactId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "contactName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "targetPhone": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "logType": {
+          "type": "string",
+          "enum": ["self_reminder", "greeting", "monthly_summary"]
+        },
+        "channel": {
+          "type": "string",
+          "enum": ["wa_me", "server_api", "copy", "gmail"]
+        },
+        "messagePreview": {
+          "type": "string",
+          "maxLength": 1200
+        },
+        "eventYear": {
+          "type": "integer",
+          "description": "Ano civil do lembrete para evitar duplicidades"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["enviado", "aberto", "falha"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "contactId",
+        "contactName",
+        "targetPhone",
+        "logType",
+        "channel",
+        "messagePreview",
+        "eventYear",
+        "status",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/contacts/{contactId}": {
+      "schema": { "$ref": "#/entities/Contact" },
+      "description": "Contatos privados e aniversários pertencentes exclusivamente ao usuário."
+    },
+    "/users/{userId}/settings/preferences": {
+      "schema": { "$ref": "#/entities/ReminderSettings" },
+      "description": "Preferências de lembretes e templates de WhatsApp do usuário."
+    },
+    "/users/{userId}/reminderLogs/{logId}": {
+      "schema": { "$ref": "#/entities/ReminderLog" },
+      "description": "Histórico imutável de disparos e aberturas de lembretes no WhatsApp."
+    }
+  }
+}

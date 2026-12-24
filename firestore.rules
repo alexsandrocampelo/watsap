@@ -1,0 +1,211 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Hardened Primitives ---
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isShortString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidBoundedStringList(arr, maxLen) {
+      return arr is list && arr.size() <= maxLen && (arr.size() == 0 || (arr[0] is string && arr[0].size() <= 80));
+    }
+
+    function isValidLeadDays(arr) {
+      return arr is list && arr.size() <= 6 && (arr.size() == 0 || (arr[0] is int && arr[0] >= 0 && arr[0] <= 30));
+    }
+
+    // --- Validation Blueprints (Anti-Update-Gap) ---
+    function isValidContact(data, userId) {
+      return isShortString(data.ownerId, 1, 128) &&
+        data.ownerId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.ownerId == userId &&
+        data.ownerId == request.auth.uid &&
+        isShortString(data.name, 1, 140) &&
+        data.birthDay is int && data.birthDay >= 0 && data.birthDay <= 31 &&
+        data.birthMonth is int && data.birthMonth >= 0 && data.birthMonth <= 12 &&
+        data.birthYear is int && (data.birthYear == 0 || (data.birthYear >= 1900 && data.birthYear <= 2100)) &&
+        isShortString(data.phone, 0, 40) &&
+        isValidBoundedStringList(data.roles, 10) &&
+        isValidBoundedStringList(data.departments, 10) &&
+        isShortString(data.address, 0, 240) &&
+        isShortString(data.cardNumber, 0, 40) &&
+        data.cardUpdated is string && data.cardUpdated in ['SIM', 'NÃO', 'SEM CARTÃO', 'PENDENTE'] &&
+        isShortString(data.notes, 0, 500) &&
+        isShortString(data.sourceRef, 1, 64) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSettings(data, userId) {
+      return isShortString(data.ownerId, 1, 128) &&
+        data.ownerId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.ownerId == userId &&
+        data.ownerId == request.auth.uid &&
+        isShortString(data.myWhatsapp, 0, 40) &&
+        isShortString(data.organizationTitle, 0, 120) &&
+        isShortString(data.reminderTime, 5, 5) &&
+        data.reminderTime.matches('^([01]\\d|2[0-3]):[0-5]\\d$') &&
+        isValidLeadDays(data.leadDays) &&
+        isShortString(data.reminderTemplate, 0, 1000) &&
+        isShortString(data.greetingTemplate, 0, 1000) &&
+        isShortString(data.monthlyTemplate, 0, 1000) &&
+        isShortString(data.defaultCountryCode, 1, 5) &&
+        isShortString(data.defaultAreaCode, 0, 4) &&
+        data.pdfSeeded is bool &&
+        data.autoDispatchEnabled is bool &&
+        data.autoGreetContacts is bool &&
+        isShortString(data.timezone, 1, 64) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidReminderLog(data, userId) {
+      return isShortString(data.ownerId, 1, 128) &&
+        data.ownerId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.ownerId == userId &&
+        data.ownerId == request.auth.uid &&
+        isShortString(data.contactId, 0, 128) &&
+        isShortString(data.contactName, 1, 140) &&
+        isShortString(data.targetPhone, 0, 40) &&
+        data.logType is string && data.logType in ['self_reminder', 'greeting', 'monthly_summary'] &&
+        data.channel is string && data.channel in ['wa_me', 'server_api', 'copy', 'gmail'] &&
+        isShortString(data.messagePreview, 0, 1200) &&
+        data.eventYear is int && data.eventYear >= 2020 && data.eventYear <= 2100 &&
+        data.status is string && data.status in ['enviado', 'aberto', 'falha'] &&
+        data.createdAt is timestamp;
+    }
+
+    // --- User-Scoped Isolated Collections (PII Protection) ---
+    match /users/{userId} {
+      allow read, write: if false;
+
+      match /contacts/{contactId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(contactId) && existing().ownerId == request.auth.uid;
+        allow list: if isOwner(userId) && isValidId(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(contactId) &&
+          incoming().keys().hasAll([
+            'ownerId', 'name', 'birthDay', 'birthMonth', 'birthYear',
+            'phone', 'roles', 'departments', 'address', 'cardNumber',
+            'cardUpdated', 'notes', 'sourceRef', 'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'ownerId', 'name', 'birthDay', 'birthMonth', 'birthYear',
+            'phone', 'roles', 'departments', 'address', 'cardNumber',
+            'cardUpdated', 'notes', 'sourceRef', 'createdAt', 'updatedAt'
+          ]) &&
+          isValidContact(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+
+        allow update: if isValidContact(incoming(), userId) &&
+          isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(contactId) &&
+          existing().ownerId == request.auth.uid &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'birthDay', 'birthMonth', 'birthYear',
+            'phone', 'roles', 'departments', 'address', 'cardNumber',
+            'cardUpdated', 'notes', 'sourceRef', 'updatedAt'
+          ]);
+
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(contactId) && existing().ownerId == request.auth.uid;
+      }
+
+      match /settings/{settingsId} {
+        allow get: if isOwner(userId) && isValidId(userId) && settingsId == 'preferences' && existing().ownerId == request.auth.uid;
+        allow list: if false;
+
+        allow create: if isOwner(userId) &&
+          isValidId(userId) &&
+          settingsId == 'preferences' &&
+          incoming().keys().hasAll([
+            'ownerId', 'myWhatsapp', 'organizationTitle', 'reminderTime',
+            'leadDays', 'reminderTemplate', 'greetingTemplate', 'monthlyTemplate',
+            'defaultCountryCode', 'defaultAreaCode', 'pdfSeeded',
+            'autoDispatchEnabled', 'autoGreetContacts', 'timezone', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'ownerId', 'myWhatsapp', 'organizationTitle', 'reminderTime',
+            'leadDays', 'reminderTemplate', 'greetingTemplate', 'monthlyTemplate',
+            'defaultCountryCode', 'defaultAreaCode', 'pdfSeeded',
+            'autoDispatchEnabled', 'autoGreetContacts', 'timezone', 'updatedAt'
+          ]) &&
+          isValidSettings(incoming(), userId) &&
+          incoming().updatedAt == request.time;
+
+        allow update: if isValidSettings(incoming(), userId) &&
+          isOwner(userId) &&
+          isValidId(userId) &&
+          settingsId == 'preferences' &&
+          existing().ownerId == request.auth.uid &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'myWhatsapp', 'organizationTitle', 'reminderTime',
+            'leadDays', 'reminderTemplate', 'greetingTemplate', 'monthlyTemplate',
+            'defaultCountryCode', 'defaultAreaCode', 'pdfSeeded',
+            'autoDispatchEnabled', 'autoGreetContacts', 'timezone', 'updatedAt'
+          ]);
+
+        allow delete: if false;
+      }
+
+      match /reminderLogs/{logId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(logId) && existing().ownerId == request.auth.uid;
+        allow list: if isOwner(userId) && isValidId(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(logId) &&
+          incoming().keys().hasAll([
+            'ownerId', 'contactId', 'contactName', 'targetPhone',
+            'logType', 'channel', 'messagePreview', 'eventYear', 'status', 'createdAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'ownerId', 'contactId', 'contactName', 'targetPhone',
+            'logType', 'channel', 'messagePreview', 'eventYear', 'status', 'createdAt'
+          ]) &&
+          isValidReminderLog(incoming(), userId) &&
+          incoming().createdAt == request.time;
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(logId) && existing().ownerId == request.auth.uid;
+      }
+    }
+  }
+}
